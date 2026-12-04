@@ -7,7 +7,9 @@
 //! - 포터블 서비스(UAC 창 조작)는 관리자 권한일 때 원본과 같이 시작한다.
 //!
 //! 상태 파일: `%AppData%\GunggumiRemote\gg_state.json` — 바뀔 때마다 임시 파일에 쓰고 이름을 바꾼다.
-//! 명령: `GunggumiRemote.exe --gg-cmd accept|reject|close|new-password`
+//! 명령: `GunggumiRemote.exe --gg-cmd accept|reject|close|new-password [conn_id]`
+//! - 여러 기사님 동시 접속: 상태 파일 `technicians` 목록의 conn_id를 붙이면 그 기사님만,
+//!   붙이지 않으면 해당하는 모든 기사님(accept·reject = 요청 온 기사님 전부, close = 연결 전부).
 //! - 명령 파이프(`_ggcmd`)는 SDDL `D:P(A;;GA;;;SY)(A;;GA;;;BA)` 로 SYSTEM과 관리자(BA)만 열 수 있다.
 //!   관리자 계정이라도 관리자 권한으로 실행하지 않은 프로그램은 BA가 '거부 전용'이라 열 수 없다.
 //!   → 일반 권한 프로그램은 '허용'을 보낼 수 없다.
@@ -63,10 +65,36 @@ fn state_path() -> std::path::PathBuf {
 /// 상태 파일 쓰기. 내용이 그대로면 쓰지 않는다. 임시 파일 → 이름 바꾸기(원자적).
 fn write_state() {
     let peers = PEERS.lock().unwrap().clone();
+    // 여러 기사님 동시 접속: 맨 위 항목(대표)은 '요청 온 기사님'(먼저 온 순)을 먼저 보여 준다
+    // → 지킴이가 허용 단추를 띄울 수 있게. 요청이 없으면 연결된 화면 보기 연결.
     let main = peers
         .iter()
-        .find(|(_, p)| p.is_remote)
+        .find(|(_, p)| p.is_remote && !p.authorized)
+        .or_else(|| peers.iter().find(|(_, p)| !p.authorized))
+        .or_else(|| peers.iter().find(|(_, p)| p.is_remote))
         .or_else(|| peers.iter().next());
+    let technicians: Vec<serde_json::Value> = peers
+        .iter()
+        .map(|(id, p)| {
+            serde_json::json!({
+                "conn_id": *id,
+                "name": p.name.clone(),
+                "technician_id": p.peer_id.clone(),
+                "state": if p.authorized { "connected" } else { "requested" },
+                "state_ko": if p.authorized { "연결됨" } else { "요청 옴" },
+                "kind": if p.is_remote { "remote" } else { "other" },
+                "connected_at": p.since,
+                "permissions": {
+                    "view": true,
+                    "input": p.keyboard,
+                    "file": p.file,
+                    "clipboard": p.clipboard,
+                },
+            })
+        })
+        .collect();
+    let requested_count = peers.values().filter(|p| !p.authorized).count();
+    let connected_count = peers.values().filter(|p| p.authorized).count();
     let ended = *ENDED.lock().unwrap();
     let (state, state_ko) = match main {
         None => {
@@ -101,6 +129,10 @@ fn write_state() {
             "clipboard": main.map(|(_, p)| p.clipboard).unwrap_or(false),
         },
         "connections": peers.len(),
+        // 여러 기사님 동시 접속: 기사님별 목록(conn_id로 --gg-cmd accept <conn_id> 등)
+        "technicians": technicians,
+        "requested_count": requested_count,
+        "connected_count": connected_count,
     });
     let s = v.to_string();
     {
@@ -218,7 +250,24 @@ pub fn start() {
 
 fn handle_cmd(cmd: &str) -> String {
     let peers = PEERS.lock().unwrap().clone();
-    let res = match cmd {
+    // "<명령> [conn_id]" — conn_id가 있으면 그 기사님만, 없으면 해당하는 모든 기사님
+    let mut words = cmd.split_whitespace();
+    let verb = words.next().unwrap_or("");
+    let target: Option<i32> = match words.next() {
+        None => None,
+        Some(s) => match s.parse::<i32>() {
+            Ok(v) => Some(v),
+            Err(_) => {
+                log::info!("gg cmd {} -> unknown (bad conn_id)", cmd);
+                return "unknown".to_owned();
+            }
+        },
+    };
+    let peers: BTreeMap<i32, Peer> = peers
+        .into_iter()
+        .filter(|(id, _)| target.map_or(true, |t| t == *id))
+        .collect();
+    let res = match verb {
         "accept" => {
             let ids: Vec<i32> = peers
                 .iter()

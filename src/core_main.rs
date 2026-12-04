@@ -108,7 +108,9 @@ pub fn core_main() -> Option<CoreMainAction> {
     // 궁구미 원격: `--gg-cmd <명령>` — 지킴이 모드 프로세스에 명령만 보내고 끝(종료 코드로 결과)
     #[cfg(all(windows, feature = "flutter"))]
     if args.first().map(|a| a.as_str()) == Some(crate::gg_embedded::CMD_ARG) {
-        let code = crate::gg_embedded::send_cmd(args.get(1).map(|s| s.as_str()).unwrap_or(""));
+        // "<명령> [conn_id]" — 여러 기사님 동시 접속 때 conn_id로 한 분만 고른다
+        let cmd = args.get(1..).map(|a| a.join(" ")).unwrap_or_default();
+        let code = crate::gg_embedded::send_cmd(&cmd);
         std::process::exit(code);
     }
     #[cfg(any(target_os = "linux", target_os = "windows"))]

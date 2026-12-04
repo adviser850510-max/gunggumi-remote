@@ -436,7 +436,22 @@ Widget buildConnectionCard(Client client) {
                 canInput: client.keyboard,
                 canFile: client.file,
                 canClipboard: client.clipboard,
-                onEnd: () => bind.cmCloseConnection(connId: client.id)))
+                // 여러 기사님 동시 접속: 함께 연결된 다른 기사님 수
+                otherTechnicians: value.clients
+                    .where((c) =>
+                        c.id != client.id &&
+                        c.authorized &&
+                        !c.disconnected &&
+                        _isGunggumiRemote(c))
+                    .length,
+                // 손님이 "원격 끝내기"를 누르면 모든 기사님 연결을 끊는다
+                onEnd: () {
+                  for (final c in value.clients.toList()) {
+                    if (!c.disconnected) {
+                      bind.cmCloseConnection(connId: c.id);
+                    }
+                  }
+                }))
         : _useGunggumiApprove(client)
             ? GgApproveView(
                 key: ValueKey('gg-approve-${client.id}'),

@@ -22,7 +22,8 @@ RustDesk(AGPL-3.0) 포크로 만드는 궁구미컴퓨터 고객 원격 프로�
 - PC 지킴이 모드(src/gg_embedded.rs): 고객 화면에는 지킴이 창 하나만. 궁구미 원격은 창 없이 뒤에서 원격만, 보이는 화면은 지킴이 앱이 그림(운영자가 앱 쪽 담당).
   - 켜기: 관리자 권한으로 **안쪽 exe**(%LocalAppData%\gunggumiremote\GunggumiRemote.exe — 바깥 exe를 한 번 실행하면 풀림)를 `--server --gg-embedded`로 실행. 원본 `--server`(창 없는 서버) + 같은 프로세스 안 창 없는 CM(원본 ui_cm_interface::start_ipc에 GgCm 끼움) + 포터블 서비스(관리자일 때).
   - 상태: %AppData%\GunggumiRemote\gg_state.json — id, password, state(waiting/requested/connected/ended, state_ko 대기/요청 옴/연결됨/끊김), technician, technician_id, conn_id, connected_at(유닉스 초), permissions(view/input/file/clipboard), connections. 임시 파일 → 이름 바꾸기.
-  - 명령: 안쪽 exe `--gg-cmd accept|reject|close|new-password`, 종료 코드 0 처리됨 / 1 할 것 없음·모르는 명령 / 2 못 붙음(권한 없음 포함). 파이프 _ggcmd는 SDDL D:P(A;;GA;;;SY)(A;;GA;;;BA) → 관리자 권한 프로세스만. 바깥 exe로 부르면 종료 코드가 안 돌아옴(포터블 묶음이 기다리지 않음) → 안쪽 exe로 부를 것.
+  - 여러 기사님 동시 접속(2026-12-04): 한 고객 PC에 기사님 여러 분. 허용 단추 방식이라 한 분씩 허용. 상태 파일에 `technicians` 목록(conn_id·name·technician_id·state·kind·connected_at·permissions)과 requested_count·connected_count. 맨 위 대표 항목은 '요청 온 기사님' 먼저. 명령 뒤에 conn_id를 붙이면 그 기사님만(`--gg-cmd accept 12`), 없으면 해당 전부. 일반 모드 고객 창: 탭 이름 "기사님 <번호 끝 4자리>", 원격 시간은 첫 연결부터 하나로, 한 분이 나가도 다른 분이 남으면 끝난 화면 안 뜸, "원격 끝내기"는 모든 기사님 연결을 끊음. 시험 안 함.
+  - 명령: 안쪽 exe `--gg-cmd accept|reject|close|new-password [conn_id]`, 종료 코드 0 처리됨 / 1 할 것 없음·모르는 명령 / 2 못 붙음(권한 없음 포함). 파이프 _ggcmd는 SDDL D:P(A;;GA;;;SY)(A;;GA;;;BA) → 관리자 권한 프로세스만. 바깥 exe로 부르면 종료 코드가 안 돌아옴(포터블 묶음이 기다리지 않음) → 안쪽 exe로 부를 것.
   - GitHub에는 궁구미 원격만. 지킴이는 별도 exe로 실행·파일·명령으로만 주고받음(AGPL 결합 아님 — 정식 배포 전 확인).
 
 ## 실패한 것과 원인

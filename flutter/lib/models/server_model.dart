@@ -585,8 +585,12 @@ class ServerModel with ChangeNotifier {
   void _addTab(Client client) {
     tabController.add(TabInfo(
         key: client.id.toString(),
-        // 궁구미 원격: 고객 화면 탭에는 기사님 PC 이름(예: "User") 대신 프로그램 이름
-        label: bind.isIncomingOnly() ? '궁구미 원격' : client.name,
+        // 궁구미 원격: 고객 화면 탭 — 여러 기사님이 함께 들어오면 구분되게 기사님 번호 끝 4자리를 붙인다
+        label: bind.isIncomingOnly()
+            ? (client.peerId.length >= 4
+                ? '기사님 ${client.peerId.substring(client.peerId.length - 4)}'
+                : '궁구미 원격')
+            : client.name,
         closable: false,
         onTap: () {},
         page: desktop.buildConnectionCard(client)));
@@ -718,7 +722,11 @@ class ServerModel with ChangeNotifier {
         if (index >= 0) {
           if (close) {
             // 궁구미 원격: 기사님 쪽에서 끊어도(허용된 연결이 지워질 때) 끝난 화면을 보여 줌
-            if (desktopType == DesktopType.cm && _clients[index].authorized) {
+            // 여러 기사님 동시 접속: 다른 기사님이 아직 연결돼 있으면 끝난 화면을 띄우지 않는다
+            if (desktopType == DesktopType.cm &&
+                _clients[index].authorized &&
+                !_clients.any((c) =>
+                    c.id != id && c.authorized && !c.disconnected)) {
               GgSession.ended();
             }
             _clients.removeAt(index);

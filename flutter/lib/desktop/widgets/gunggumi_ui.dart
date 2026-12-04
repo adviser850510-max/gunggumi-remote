@@ -31,11 +31,17 @@ const ggWidth = 400.0;
 class GgSession {
   static int? endedSeconds;
   static int lastSeconds = 0;
+  /// 여러 기사님이 들어와도 원격 시간은 첫 연결부터 하나로 센다
+  static DateTime? startedAt;
   static bool get showingEnded => endedSeconds != null;
   static void started() {
     endedSeconds = null;
-    lastSeconds = 0;
+    startedAt ??= DateTime.now();
   }
+
+  static int get elapsed => startedAt == null
+      ? 0
+      : DateTime.now().difference(startedAt!).inSeconds;
 
   static void ended() {
     endedSeconds ??= lastSeconds;
@@ -824,6 +830,8 @@ class GgConnectedView extends StatefulWidget {
   final bool canInput;
   final bool canFile;
   final bool canClipboard;
+  /// 이 기사님 말고 함께 연결된 기사님 수(여러 기사님 동시 접속)
+  final int otherTechnicians;
   final VoidCallback onEnd;
   const GgConnectedView(
       {Key? key,
@@ -831,6 +839,7 @@ class GgConnectedView extends StatefulWidget {
       required this.canInput,
       required this.canFile,
       required this.canClipboard,
+      this.otherTechnicians = 0,
       required this.onEnd})
       : super(key: key);
   @override
@@ -839,17 +848,16 @@ class GgConnectedView extends StatefulWidget {
 
 class _GgConnectedViewState extends State<GgConnectedView> {
   Timer? _timer;
-  late final DateTime _start;
 
   @override
   void initState() {
     super.initState();
     GgSession.started();
-    _start = DateTime.now();
+    GgSession.lastSeconds = GgSession.elapsed;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
-          GgSession.lastSeconds = DateTime.now().difference(_start).inSeconds;
+          GgSession.lastSeconds = GgSession.elapsed;
         });
       }
     });
@@ -925,6 +933,11 @@ class _GgConnectedViewState extends State<GgConnectedView> {
             if (widget.canInput) _can(Icons.mouse_outlined, '마우스·키보드 사용'),
             if (widget.canFile) _can(Icons.folder_outlined, '파일 주고받기'),
             if (widget.canClipboard) _can(Icons.content_paste, '복사·붙여넣기'),
+            if (widget.otherTechnicians > 0) ...[
+              const SizedBox(height: 12),
+              Text('함께 연결된 기사님 ${widget.otherTechnicians}명 더 있어요 (위쪽 탭)',
+                  style: _t(12.5, c: GgColors.sub)),
+            ],
           ],
         ),
       ),
@@ -937,7 +950,12 @@ class _GgConnectedViewState extends State<GgConnectedView> {
               widget.onEnd();
             }),
         const SizedBox(height: 10),
-        _footNote([const TextSpan(text: '누르면 바로 연결이 끊겨요. 언제든 괜찮아요.')]),
+        _footNote([
+          TextSpan(
+              text: widget.otherTechnicians > 0
+                  ? '누르면 모든 기사님 연결이 끊겨요. 언제든 괜찮아요.'
+                  : '누르면 바로 연결이 끊겨요. 언제든 괜찮아요.')
+        ]),
       ]),
     );
   }
