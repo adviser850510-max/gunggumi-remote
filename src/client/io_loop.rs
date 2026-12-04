@@ -296,7 +296,15 @@ impl<T: InvokeUiSession> Remote<T> {
                             if let Some(res) = res {
                                 match res {
                                     Err(err) => {
-                                        self.handler.on_establish_connection_error(err.to_string());
+                                        // 궁구미 12/04: 손님이 원격을 끝내면 윈도우 오류 문구(os error 10054) 대신 손님 말로 보여 줌
+                                        let es = err.to_string();
+                                        let el = es.to_lowercase();
+                                        if received && (es.contains("10054") || es.contains("10053") || es.contains("os error 104") || el.contains("reset") || el.contains("aborted")) {
+                                            log::info!("Reset by the peer: {}", es);
+                                            self.handler.msgbox("error", "Connection Error", "Reset by the peer", "");
+                                        } else {
+                                            self.handler.on_establish_connection_error(es);
+                                        }
                                         break;
                                     }
                                     Ok(ref bytes) => {
