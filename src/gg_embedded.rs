@@ -86,7 +86,8 @@ fn write_state() {
     };
     let v = serde_json::json!({
         "id": Config::get_id(),
-        "password": password_security::temporary_password(),
+        // 12/04 비밀번호 접속을 없앴으므로(approve-mode=click) 상태 파일에도 내보내지 않는다
+        "password": "",
         "state": state,
         "state_ko": state_ko,
         "technician": main.map(|(_, p)| p.name.clone()).unwrap_or_default(),

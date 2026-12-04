@@ -479,11 +479,13 @@ jobs:
       # 궁구미 원격: 앱 이름·기본 설정(RDGen custom_.txt 방식). APP_NAME이 바뀌면 설정 폴더가
       # %AppData%\GunggumiRemote 가 되고, 화면 문장 속 "RustDesk"는 translate()가 앱 이름으로 바꾼다.
       # 1회용 비밀번호: 숫자 4자리(patch_gunggumi.py가 4 허용). conn-type=incoming: 받기 전용(고객용) → B안 첫 화면.
+      # 12/04 대표: 비밀번호 접속 없앰 — approve-mode=click 고정(override). 번호로 들어오면 늘 손님이 '허용'해야 연결.
+      #   비밀번호를 알아도 바로 붙지 못함(connection.rs ApproveMode::Click → 기사님 쪽 "상대가 허용하기를 기다려요").
       - name: Create Gunggumi custom_.txt
         shell: bash
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          printf '%s' '{"app-name":"GunggumiRemote","conn-type":"incoming","disable-installation":"Y","default-settings":{"temporary-password-length":"4","allow-numeric-one-time-password":"Y"},"override-settings":{"theme":"dark"}}' | base64 -w0 > ./rustdesk/custom_.txt
+          printf '%s' '{"app-name":"GunggumiRemote","conn-type":"incoming","disable-installation":"Y","default-settings":{"temporary-password-length":"4","allow-numeric-one-time-password":"Y"},"override-settings":{"theme":"dark","approve-mode":"click"}}' | base64 -w0 > ./rustdesk/custom_.txt
           base64 -d ./rustdesk/custom_.txt; echo
           mv ./rustdesk/rustdesk.exe ./rustdesk/GunggumiRemote.exe
 

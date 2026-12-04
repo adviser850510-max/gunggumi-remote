@@ -322,8 +322,6 @@ class _GgHomePanelState extends State<GgHomePanel> {
       animation: Listenable.merge([widget.id, widget.password]),
       builder: (context, _) {
         final id = ggGroup3(widget.id.text);
-        final pw = widget.password.text;
-        final pwShown = pw.isEmpty || pw == '-' ? '-' : ggGroup3(pw);
         return GgFrame(
           fill: false,
           step: _told ? 2 : 1,
@@ -353,35 +351,7 @@ class _GgHomePanelState extends State<GgHomePanel> {
                           fontFeatures: const [
                         FontFeature.tabularFigures()
                       ])),
-              const SizedBox(height: 10),
-              // 비밀번호는 기사님이 물을 때만 — 작은 상자로
-              Container(
-                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
-                decoration: BoxDecoration(
-                  color: GgColors.bg,
-                  border: Border.all(color: GgColors.line),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('기사님이 물으면 비밀번호 ',
-                      style: _t(12.5, c: GgColors.sub)),
-                  SelectableText(pwShown,
-                      style: _t(13, w: FontWeight.w800)
-                          .copyWith(letterSpacing: 3)),
-                  Tooltip(
-                    message: '비밀번호 새로 받기',
-                    child: IconButton(
-                      onPressed: widget.onRefreshPassword,
-                      icon: const Icon(Icons.refresh, size: 15),
-                      color: GgColors.sub,
-                      splashRadius: 14,
-                      constraints:
-                          const BoxConstraints(minWidth: 30, minHeight: 30),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                ]),
-              ),
+              // 12/04 대표: 비밀번호 표시 없앰(비밀번호 접속 자체를 끔, approve-mode=click)
             ]),
           ),
           bottom: Column(children: [
@@ -647,25 +617,11 @@ class _GgTechPanelState extends State<GgTechPanel> {
                             decoration: _deco('000 000'),
                             onSubmitted: (_) => _go(_id.text, _pw.text),
                           ),
-                          const SizedBox(height: 12),
-                          Text.rich(TextSpan(
-                              style: _t(12.5, c: GgColors.sub),
-                              children: const [
-                                TextSpan(text: '비밀번호 '),
-                                TextSpan(
-                                    text: '(비워 두면 고객이 "허용"을 눌러요)',
-                                    style: TextStyle(color: Color(0xFF7D8697))),
-                              ])),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _pw,
-                            keyboardType: TextInputType.number,
-                            cursorColor: GgColors.accent,
-                            style: _t(16, w: FontWeight.w700)
-                                .copyWith(letterSpacing: 2),
-                            decoration: _deco('선택'),
-                            onSubmitted: (_) => _go(_id.text, _pw.text),
-                          ),
+                          // 12/04 대표: 비밀번호 칸 없앰 — 번호로 요청하면 고객이 '허용'을 눌러야 연결
+                          const SizedBox(height: 10),
+                          Text('고객이 "허용"을 누르면 연결돼요',
+                              textAlign: TextAlign.center,
+                              style: _t(12.5, c: GgColors.sub)),
                           const SizedBox(height: 14),
                           GgButton(
                               label: '접속하기',

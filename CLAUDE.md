@@ -10,6 +10,7 @@ RustDesk(AGPL-3.0) 포크로 만드는 궁구미컴퓨터 고객 원격 프로�
 - 이름·회사명·아이콘은 RDGen(https://github.com/bryangerlach/rdgen, generator-windows.yml)이 바꾸는 파일 목록을 그대로 따른다: 이름 GunggumiRemote, 회사 Gunggumi Computer, 아이콘은 PC 지킴이 방패(초록 #3fb27f, 어두운 바탕 #1c1f26).
 - 고객 화면 디자인: **B안(구미 안내형)** 확정 — 단계 막대(번호 알려 주기 → 연결 허용 → 기사님이 해결) + 구미 말풍선. 화면 4개: 첫 화면 / 연결 허용(초록 "허용"·"거절", 시안에 없어 연결 중 화면 틀로 만듦) / 연결 중(경과 시간·할 수 있는 일·빨간 "원격 끝내기") / 끝난 화면. 시안: https://claude.ai/artifact/3bgxoMjNvYMgXspx5z3zkc (색: 바탕 #111318, 카드 #1c1f26, 선 #2b303b, 글자 #e9ecf2, 보조 #9aa3b2, 강조 #3fb27f)
 - 접속번호: **6자리 숫자**(예: 482 913), 1회용 비밀번호도 **숫자 6자리**. 근거: rustdesk-server는 6자 미만 ID를 거절(rendezvous_server.rs `id.len() < 6`), 번호는 PC uuid에 묶임. 숫자 비밀번호는 원래 옵션 `allow-numeric-one-time-password` + `temporary-password-length`.
+- **비밀번호 접속 없음 (대표 결정 2026-12-04):** 고객용 custom_.txt override-settings에 `approve-mode=click` 고정 → 번호로 들어오면 늘 고객이 "허용"해야 연결(비밀번호를 알아도 바로 못 붙음, connection.rs ApproveMode::Click). 고객 첫 화면·기사님 접속 화면의 비밀번호 칸 없앰, 지킴이 모드 상태 파일 password는 늘 "". 1회용 비밀번호는 원본 코드가 내부에서 계속 만들지만 쓰이지 않음.
 - 기사님 쪽은 원래 RustDesk 화면 그대로.
 - 앱 이름·기본 설정은 RDGen 방식 `custom_.txt`(exe 옆, base64 JSON)로 넣는다: app-name=GunggumiRemote, conn-type=incoming(받기 전용=고객용), default-settings(temporary-password-length=6, allow-numeric-one-time-password=Y). 서명 검사는 `.github/gunggumi/patch_gunggumi.py`가 빌드 때 지움(RDGen allowCustom.py와 같음).
 - 화면 문장 속 "RustDesk"는 `src/lang.rs` translate()가 APP_NAME으로 바꿔 준다 → 언어 파일은 원본 그대로 둔다.
@@ -64,5 +65,6 @@ RustDesk(AGPL-3.0) 포크로 만드는 궁구미컴퓨터 고객 원격 프로�
    이번 묶음 빌드 성공(run 45344089253, 2026-11-24 16:37, 컴파일 통과·시험 안 함): ⑤ PC 지킴이 모드. 시험 순서: 지킴이 모드 실행 → gg_state.json "waiting" → GunggumiTech으로 접속 → "requested"+기사님 이름 → `--gg-cmd accept` → "connected" → `--gg-cmd close` → "ended". 일반 권한에서 `--gg-cmd accept`가 종료 코드 2로 막히는지도 확인.
    묶음 나머지: ① 원격 화면 끌어다 놓기(놓으면 CF_HDROP로 클립보드 → 놓은 곳 클릭 → Ctrl+V, 커밋 7bdba30) ② 기사님 view_style=adaptive ③ 기사님 화면 바탕색 채우기 ④ 원격 중 궁구미 원격 창 하나만(첫 화면 창 접기·연결 창을 그 자리로, 커밋 613a62a). PC 지킴이 안내 창은 운영자가 앱 쪽에서 고침.
 1-1. (완료, run 45324771858) 연결 창 탭 이름 "궁구미 원격", 첫 화면 "프로그램 끄기"(원래 받기 전용 "종료" 단추를 B안 모양으로).
+1-2. 비밀번호 없앰 묶음(2026-12-04): approve-mode=click·비밀번호 칸 삭제·상태 파일 password "". 빌드 뒤 시험: 기사님 exe 번호만 → "상대가 허용하기를 기다려요" → 고객 허용 → 연결 / 예전 비밀번호를 넣어도 바로 연결 안 됨 / 파일 전송 창도 허용으로 열리는지 / 지킴이 모드 incoming → accept.
 2. 허용 화면에서 "수락 및 권한 상승" 단추를 뺌 — UAC 화면 조작이 필요하면 기사님 쪽 권한 상승 요청으로 되는지 시험 안 함.
 3. 직원 PC 두 대로 실제 원격 시험 — 고객 배포는 아직 안 함. 코드 서명 없음(NotSigned).
