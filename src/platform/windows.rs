@@ -3286,12 +3286,12 @@ pub fn get_unicode_from_vk(vk: u32) -> Option<u16> {
     }
 }
 
+// Gunggumi (2026-12-09): 안랩(AhnLab Safe Transaction)이 숨긴 cmd 로 'tasklist | findstr consent.exe' 를
+// 되풀이하는 것을 방어 회피(DefenseEvasion/MDP.Event.M1423)로 막았음 → 명령창 없이 프로세스 목록을 직접 본다.
 pub fn is_process_consent_running() -> ResultType<bool> {
-    let output = std::process::Command::new("cmd")
-        .args(&["/C", "tasklist | findstr consent.exe"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()?;
-    Ok(output.status.success() && !output.stdout.is_empty())
+    Ok(get_pids("consent.exe")?
+        .into_iter()
+        .any(|pid| pid != 0))
 }
 
 pub struct WakeLock(u32);
@@ -4203,14 +4203,16 @@ pub fn try_remove_temp_update_files() {
 
 #[inline]
 pub fn try_kill_broker() {
-    allow_err!(std::process::Command::new("cmd")
-        .arg("/c")
-        .arg(&format!(
-            "taskkill /F /IM {}",
-            WIN_TOPMOST_INJECTED_PROCESS_EXE
-        ))
-        .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW)
-        .spawn());
+    // Gunggumi (2026-12-09): cmd /c taskkill 대신 직접 끈다(명령창을 띄우지 않음, 백신 오탐 방지).
+    let name = WIN_TOPMOST_INJECTED_PROCESS_EXE.to_lowercase();
+    let s = System::new_all();
+    for process in s.processes().values() {
+        if process.name().to_lowercase() == name {
+            if !process.kill() {
+                log::debug!("Failed to kill {}", WIN_TOPMOST_INJECTED_PROCESS_EXE);
+            }
+        }
+    }
 }
 
 pub fn message_box(text: &str) {
