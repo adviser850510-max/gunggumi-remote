@@ -27,6 +27,7 @@ RustDesk(AGPL-3.0) 포크로 만드는 궁구미컴퓨터 고객 원격 프로�
   - GitHub에는 궁구미 원격만. 지킴이는 별도 exe로 실행·파일·명령으로만 주고받음(AGPL 결합 아님 — 정식 배포 전 확인).
 
 ## 실패한 것과 원인
+- 12/21 빌드가 4분 만에 멈춤(run 50646764152, "flutter is not recognized") → 원인: 깃허브 windows-2022 이미지 20261213 판에서 unzip 이 빠져 Flutter 가 안 풀림(우리 코드와 상관없음). 해결: 원본 RustDesk 5a22fc24c 의 "Ensure unzip is available for Flutter" 단계를 그대로 가져옴.
 - 12/21 첫 접속이 30초에 끊김 → '새 번호라서'가 아니라, 같은 번호인데 서버에 등록된 열쇠와 손님 PC의 열쇠가 다를 때 생김. 기사용 앱이 '보안되지 않은 연결' 창에서 [계속]/[연결 해제]를 기다리고(`client.rs` confirm_insecure_connection), 그 사이 손님 쪽이 30초 Timeout. 손님 화면에는 요청이 안 뜸. 손님 쪽은 그때 열쇠를 다시 등록하므로(기록 `Force to update pk` → 3~9초 뒤 `register_pk`) 다시 접속하면 정상. 이 PC에서는 앱 셸의 설정 사본과 실제 설정이 번호는 같고 열쇠가 달라서 생겼다(파일 시각이 끊긴 때와 맞음). 샌드박스에서 key_pair만 지워 재현함. 실제 손님 PC에서 얼마나 생기는지는 모름.
 - GitHub 비밀값만 넣으면 서버가 박힌다고 봤음 → 공용 서버(rs-ny.rustdesk.com)에 붙음 → 지금 소스는 그 값을 읽지 않음(playground.yml만 사용). 해결: flutter-build.yml Windows 작업에 "Set Gunggumi server" 단계 추가(libs/hbb_common/src/config.rs를 sed로 교체, 커밋 023719e).
 - master에 push하면 CI·Full Flutter CI가 저절로 돌아 실행 칸을 잡아먹음 → push 직후 그 두 run을 취소한다.
