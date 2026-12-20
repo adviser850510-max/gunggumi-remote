@@ -15,6 +15,11 @@ use crate::{
 // Restart msgbox text is kept as a legacy UI fallback; Flutter handles the type as a control event.
 const RESTART_REMOTE_DEVICE_NO_DATA_TIMEOUT: Duration = Duration::from_secs(5);
 const KCP_CLOSE_REASON_FLUSH_DELAY: Duration = Duration::from_millis(30);
+// 궁구미 원격: 서버에 등록된 열쇠가 손님 PC의 열쇠와 다르면 암호화를 확인할 수 없다. 이때 손님 쪽은
+// 열쇠를 다시 등록하므로(기록으로 본 시간 2~9초), 닫고 잠시 뒤 다시 접속하면 정상으로 붙는다.
+// 암호화 안 된 채로 저절로 이어 가지는 않는다: 다시 해도 안 되면 원본의 경고 창을 그대로 띄운다.
+const INSECURE_RETRY_MAX: u32 = 2;
+const INSECURE_RETRY_DELAY: Duration = Duration::from_secs(12);
 // Deadline for the parting close-reason send once the peer is presumed gone; KCP waits for send
 // capacity with no deadline of its own.
 const KCP_CLOSE_REASON_GONE_DEADLINE: Duration = Duration::from_millis(500);
@@ -195,15 +200,54 @@ impl<T: InvokeUiSession> Remote<T> {
             ConnType::default()
         };
 
-        match Client::start(
+        let mut started = Client::start(
             &self.handler.get_id(),
             key,
             token,
             conn_type,
             self.handler.clone(),
         )
-        .await
-        {
+        .await;
+        for attempt in 1..=INSECURE_RETRY_MAX {
+            if crate::common::is_direct_ip_access(&self.handler.get_id()) {
+                break;
+            }
+            started = match started {
+                Ok(((mut peer, _, _, kcp, _), _)) if !peer.is_secured() => {
+                    log::info!(
+                        "Insecure connection, close and retry {}/{}",
+                        attempt,
+                        INSECURE_RETRY_MAX
+                    );
+                    self.send_close_reason(&mut peer, "").await;
+                    if kcp.is_some() {
+                        tokio::time::sleep(KCP_CLOSE_REASON_FLUSH_DELAY).await;
+                    }
+                    drop(peer);
+                    drop(kcp);
+                    // 다음 연결을 닫을 때도 이유를 보낼 수 있게 되돌린다.
+                    self.sent_close_reason = false;
+                    if !self.wait_unless_closed(INSECURE_RETRY_DELAY).await {
+                        self.handle_disconnected(round);
+                        return;
+                    }
+                    Client::start(
+                        &self.handler.get_id(),
+                        key,
+                        token,
+                        conn_type,
+                        self.handler.clone(),
+                    )
+                    .await
+                }
+                other => {
+                    started = other;
+                    break;
+                }
+            };
+        }
+
+        match started {
             Ok(((mut peer, direct, pk, kcp, stream_type), (feedback, rendezvous_server))) => {
                 self.handler
                     .connection_round_state
@@ -671,6 +715,21 @@ impl<T: InvokeUiSession> Remote<T> {
         #[cfg(target_os = "ios")]
         {
             None
+        }
+    }
+
+    /// `delay`만큼 기다린다. 그 사이 기사님이 창을 닫으면 바로 false.
+    async fn wait_unless_closed(&mut self, delay: Duration) -> bool {
+        let sleep = tokio::time::sleep(delay);
+        tokio::pin!(sleep);
+        loop {
+            tokio::select! {
+                _ = &mut sleep => return true,
+                data = self.receiver.recv() => match data {
+                    None | Some(Data::Close) => return false,
+                    Some(_) => {}
+                },
+            }
         }
     }
 
